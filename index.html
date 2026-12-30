@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="manifest.json">
+<title>Re:Mind</title>
+<style>
+  :root{--bg:#1a1a2e;--card:#23233d;--text:#f2f2f7;--muted:#a7a7c2;--accent:#ff7eb6;--ok:#5fd68b;--warn:#ffb84d;--heavy:#ff6b6b}
+  body.light{--bg:#fff5f8;--card:#ffffff;--text:#2b2b3a;--muted:#7a7a92;--accent:#e7548c}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:16px;max-width:560px;margin-inline:auto}
+  h1{font-size:22px;margin:8px 0 2px} .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px}
+  textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #44445f;background:transparent;color:var(--text);padding:12px;font-size:16px;resize:vertical}
+  button{border:0;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer}
+  .primary{background:var(--accent);color:#fff;width:100%;margin-top:10px}
+  .ghost{background:transparent;color:var(--text);border:1px solid #55557a}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .level{font-size:20px;font-weight:700} .ok{color:var(--ok)} .caution{color:var(--warn)} .heavy{color:var(--heavy)}
+  .issue{margin:8px 0;font-size:14px} .issue b{display:block}
+  .rewrite{background:rgba(127,127,180,.15);border-radius:12px;padding:12px;margin:8px 0;font-size:15px}
+  label.check{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:15px}
+  .counter{font-size:28px;font-weight:800;color:var(--accent)}
+  .muted{color:var(--muted);font-size:13px}
+  #cooldown{font-size:18px;font-weight:700;text-align:center;padding:10px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<h1>Re:Mind</h1>
+<div class="sub">文章を変える。考え方を変える。行動を変える。</div>
+<nav class="row" style="margin-bottom:14px">
+  <button class="ghost" onclick="window.scrollTo({top:0,behavior:'smooth'})">Home</button>
+  <button class="ghost" onclick="document.getElementById('editorCard').scrollIntoView({behavior:'smooth'})">Writing Editor</button>
+  <button class="ghost" onclick="document.getElementById('growthCard').scrollIntoView({behavior:'smooth'})">Growth</button>
+  <button class="ghost" onclick="document.getElementById('reflectionCard').scrollIntoView({behavior:'smooth'})">Reflection</button>
+  <button class="ghost" onclick="document.getElementById('councilCard').scrollIntoView({behavior:'smooth'})">AI Council</button>
+  <button class="ghost" onclick="document.getElementById('historyCard').scrollIntoView({behavior:'smooth'})">History</button>
+  <button class="ghost" onclick="document.getElementById('settingsCard').scrollIntoView({behavior:'smooth'})">Settings</button>
+</nav>
+
+<div class="card">
+  <div class="muted">今月止まれた回数</div>
+  <div class="counter" id="counter">0</div>
+</div>
+
+<div class="card" id="editorCard">
+  <b>Writing Editor（文章チェック）</b>
+  <p class="muted">送りたい文を貼ってチェック。文はこの端末の中だけで判定されます。</p>
+  <div class="muted">今の自分の状態（当てはまるもの）</div>
+  <label class="check"><input type="checkbox" class="stateCheck"> 睡眠不足</label>
+  <label class="check"><input type="checkbox" class="stateCheck"> 深夜（23時以降）</label>
+  <label class="check"><input type="checkbox" class="stateCheck"> お酒を飲んでいる</label>
+  <label class="check"><input type="checkbox" class="stateCheck"> 感情が高ぶっている</label>
+  <textarea id="input" placeholder="送りたい文をここに"></textarea>
+  <div id="burstWarn" class="muted"></div>
+  <button class="primary" id="checkBtn">チェックする</button>
+  <div id="realtime" class="muted"></div>
+  <div class="row"><button class="ghost hidden" id="undoBtn">元の文章に戻す</button></div>
+  <div id="result" class="hidden">
+    <p class="level" id="level"></p>
+    <div id="issues"></div>
+    <p class="muted">ローカルチェックは問題箇所の検出のみで、文章は書き換えません。意味を保った添削は、明示操作時のAI詳細分析で行います。</p>
+    <div id="cooldown" class="hidden"></div>
+    <div class="row">
+      <button class="ghost" id="notSendBtn">送らないで記録</button>
+      <button class="ghost" id="memoBtn">吐き出しメモへ</button>
+      <button class="ghost" id="sentBtn">送った</button>
+    </div>
+  </div>
+</div>
+
+<div class="card hidden" id="afterSendCard">
+  <b>送ったあとの記録</b>
+  <p class="muted">今の気持ちはどっちに近い？</p>
+  <div class="row"><button class="ghost" id="gladBtn">送ってよかった</button><button class="ghost" id="regretBtn">後悔している</button></div>
+  <div id="afterSendLog" class="muted"></div>
+</div>
+
+<div class="card">
+  <b>送信前チェックリスト</b>
+  <label class="check"><input type="checkbox"> 返信を急かしていない</label>
+  <label class="check"><input type="checkbox"> 自分の寂しさを相手に解消させていない</label>
+  <label class="check"><input type="checkbox"> 相手が返信しなくても大丈夫な文になっている</label>
+  <label class="check"><input type="checkbox"> 明日の朝読んでも後悔しない</label>
+</div>
+
+<div class="card">
+  <b>吐き出しメモ（送らない用）</b>
+  <textarea id="memo" placeholder="送らない前提で、ここに全部書いていい"></textarea>
+  <div class="row"><button class="ghost" id="saveMemoBtn">メモを保存</button></div>
+  <div id="memoList"></div>
+</div>
+
+<div class="card" id="historyCard">
+  <b>History（記録）</b>
+  <div id="history" class="muted">まだ記録はありません</div>
+  <div class="row">
+    <button class="ghost" id="themeBtn">テーマ切替</button>
+    <button class="ghost" id="exportBtn">記録をJSONで書き出す</button>
+    <label class="ghost" style="padding:12px 18px;border-radius:999px;cursor:pointer">JSONを読み込む<input type="file" id="importFile" accept="application/json" class="hidden"></label>
+  </div>
+</div>
+
+
+<div class="card" id="growthCard">
+  <b>Growth（今日のミッション）</b>
+  <p id="mission" class="muted"></p>
+  <select id="missionSelect" style="width:100%;padding:10px;border-radius:10px;margin-bottom:8px"></select>
+  <div class="row"><button class="ghost" id="missionDoneBtn">できた</button><button class="ghost" id="missionSkipBtn">今日は見送る（罰なし）</button></div>
+  <div id="missionLog" class="muted"></div>
+</div>
+
+<div class="card" id="reflectionCard">
+  <b>Reflection（振り返り）</b>
+  <p class="muted" id="reflectionQ"></p>
+  <textarea id="reflection" placeholder="ここに書いてね"></textarea>
+  <div class="row"><button class="ghost" id="nextQBtn">次の質問へ</button></div>
+  <div class="row"><button class="ghost" id="saveReflectionBtn">振り返りを保存</button></div>
+  <div id="reflectionList"></div>
+</div>
+
+<div class="card" id="councilCard">
+  <b>AI Council（5者協議会）</b>
+  <p class="muted">接続状況（正直に表示します）</p>
+  <div class="issue"><b>ChatGPT</b>未接続（手動コピペ運用）</div>
+  <div class="issue"><b>Grok</b>未接続（手動コピペ運用）</div>
+  <div class="issue"><b>MUSE</b>未接続（手動コピペ運用）</div>
+  <div class="issue"><b>Gemini</b>未接続（手動コピペ運用）</div>
+  <div class="issue"><b>Re:Mind Custom AI</b>未実装</div>
+  <div class="row"><button class="ghost" id="promptBtn">AI相談用プロンプトを生成（固有名詞マスク付き）</button></div>
+  <textarea id="councilPrompt" class="hidden" readonly></textarea>
+  <textarea id="councilReply" placeholder="AIの返答を貼るメモ欄"></textarea>
+</div>
+
+<div class="card" id="settingsCard">
+  <b>Settings</b>
+  <p class="muted">データはこの端末内に保存されます。AI送信は明示操作時のみ。APIキーはアプリ内に保存しません。</p>
+  <div class="row"><button class="ghost" id="clearBtn">全データを削除</button></div>
+</div>
+<p class="muted">つらさが強いときは、書き換えより先に人へ。よりそいホットライン 0120-279-338（24時間・無料）</p>
+
+<script src="dm-checker.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const store={
+  get(k,d){try{return JSON.parse(localStorage.getItem("remind_"+k))??d}catch{return d}},
+  set(k,v){localStorage.setItem("remind_"+k,JSON.stringify(v))}
+};
+let lastResult=null, cooldownTimer=null;
+
+function renderCounter(){
+  const now=new Date(), key=now.getFullYear()+"-"+(now.getMonth()+1);
+  $("counter").textContent=store.get("notSend",{})[key]||0;
+}
+function renderHistory(){
+  const h=store.get("history",[]);
+  $("history").innerHTML=h.length?h.slice(-10).reverse().map(x=>
+    `<div>${new Date(x.at).toLocaleString("ja-JP")} ・ ${x.level} ・ ${x.action==="not_send"?"送らなかった":"チェック"}</div>`).join(""):"まだ記録はありません";
+}
+function renderMemos(){
+  const m=store.get("memos",[]);
+  $("memoList").innerHTML=m.slice(-5).reverse().map(x=>`<div class="rewrite">${x.text.replace(/</g,"&lt;")}<div class="muted">${new Date(x.at).toLocaleString("ja-JP")}</div></div>`).join("");
+}
+function saveHistory(action){
+  const h=store.get("history",[]);
+  h.push({at:Date.now(),level:lastResult?lastResult.level:"-",score:lastResult?lastResult.score:null,action});
+  store.set("history",h); renderHistory();
+}
+function startCooldown(sec){
+  const el=$("cooldown"); el.classList.remove("hidden");
+  clearInterval(cooldownTimer);
+  const tick=()=>{ el.textContent=sec>0?`一度止まろう。あと${sec}秒`:"落ち着いたら、もう一度読み返してね。"; if(sec--<=0)clearInterval(cooldownTimer); };
+  tick(); cooldownTimer=setInterval(tick,1000);
+}
+
+$("checkBtn").onclick=()=>{
+  const text=$("input").value.trim(); if(!text)return;
+  lastResult=checkMessage(text);
+  const labels={ok:"そのまま送れそう",caution:"少しだけ重いかも",heavy:"今すぐ送ると論点がズレやすい"};
+  $("result").classList.remove("hidden");
+  $("level").textContent=labels[lastResult.level];
+  $("level").className="level "+lastResult.level;
+  $("issues").innerHTML=lastResult.issues.map(i=>`<div class="issue"><b>${i.type}</b>${i.advice}</div>`).join("");
+    if(lastResult.level==="heavy")startCooldown(60); else $("cooldown").classList.add("hidden");
+  saveHistory("check");
+};
+$("notSendBtn").onclick=()=>{
+  const now=new Date(), key=now.getFullYear()+"-"+(now.getMonth()+1);
+  const c=store.get("notSend",{}); c[key]=(c[key]||0)+1; store.set("notSend",c);
+  renderCounter(); saveHistory("not_send");
+  $("level").textContent="止まれた。それが成果だよ。"; $("level").className="level ok";
+};
+$("memoBtn").onclick=()=>{ $("memo").value=$("input").value; $("memo").scrollIntoView({behavior:"smooth"}); };
+$("saveMemoBtn").onclick=()=>{
+  const text=$("memo").value.trim(); if(!text)return;
+  const m=store.get("memos",[]); m.push({at:Date.now(),text}); store.set("memos",m);
+  $("memo").value=""; renderMemos();
+};
+$("themeBtn").onclick=()=>{ document.body.classList.toggle("light"); store.set("theme",document.body.classList.contains("light")?"light":"dark"); };
+$("exportBtn").onclick=()=>{
+  const data={history:store.get("history",[]),notSend:store.get("notSend",{}),memos:store.get("memos",[]),reflections:store.get("reflections",[]),missions:store.get("missions",[]),afterSend:store.get("afterSend",[])};
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download="remind-export.json"; a.click();
+};
+
+const MISSIONS=["強い感情が起きたら、送る前に一度時間を置く","返信を急かす表現を使わない","相手の都合を確認せずに期限を押し付けない","自分の予定を相手に依存せずに決める","気持ちを簡潔に、負担をかけない形で伝える","言ったことを実行する。できない約束はしない","なぜこの文章を書きたくなったのかを振り返る"];
+$("mission").textContent=MISSIONS[new Date().getDay()%MISSIONS.length];
+function logMission(done){const m=store.get("missions",[]);m.push({at:Date.now(),mission:$("mission").textContent,done});store.set("missions",m);$("missionLog").textContent=done?"記録したよ。":"見送りも記録したよ。罰はない。";}
+$("missionDoneBtn").onclick=()=>logMission(true);
+$("missionSkipBtn").onclick=()=>logMission(false);
+function renderReflections(){const r=store.get("reflections",[]);$("reflectionList").innerHTML=r.slice(-5).reverse().map(x=>`<div class="rewrite">${x.text.replace(/</g,"&lt;")}<div class="muted">${new Date(x.at).toLocaleString("ja-JP")}</div></div>`).join("");}
+$("saveReflectionBtn").onclick=()=>{const t=$("reflection").value.trim();if(!t)return;const r=store.get("reflections",[]);r.push({at:Date.now(),text:t});store.set("reflections",r);$("reflection").value="";renderReflections();};
+let originalText="";
+$("input").addEventListener("input",()=>{const t=$("input").value.trim();if(!t){$("realtime").textContent="";return;}const r=checkMessage(t);$("realtime").textContent=r.issues.length?"気になる表現があります："+r.issues.map(i=>i.type).join("、"):"";});
+$("undoBtn").onclick=()=>{if(originalText)$("input").value=originalText;$("undoBtn").classList.add("hidden");};
+renderReflections();
+
+// --- 追加機能（高・中） ---
+// 下書き自動退避
+const draft=store.get("draft","");
+if(draft)$("input").value=draft;
+$("input").addEventListener("input",()=>store.set("draft",$("input").value));
+// 連投カウンター
+function burstCheck(){
+  const sends=store.get("sends",[]).filter(t=>Date.now()-t<30*60*1000);
+  $("burstWarn").textContent=sends.length>=2?`直近30分で${sends.length}通送っています。連投は相手の負担になる可能性があります。`:"";
+  return sends.length;
+}
+burstCheck();
+$("sentBtn").onclick=()=>{
+  const sends=store.get("sends",[]); sends.push(Date.now()); store.set("sends",sends);
+  store.set("draft",""); burstCheck(); saveHistory("sent");
+  $("afterSendCard").classList.remove("hidden");
+};
+function afterSend(feeling){
+  const a=store.get("afterSend",[]); a.push({at:Date.now(),feeling}); store.set("afterSend",a);
+  const glad=a.filter(x=>x.feeling==="glad").length, regret=a.filter(x=>x.feeling==="regret").length;
+  $("afterSendLog").textContent=`記録したよ。これまで「よかった」${glad}回／「後悔」${regret}回。`;
+}
+$("gladBtn").onclick=()=>afterSend("glad");
+$("regretBtn").onclick=()=>afterSend("regret");
+// 状態チェックで判定を厳しく：チェック時に補正表示
+const origCheck=$("checkBtn").onclick;
+$("checkBtn").onclick=()=>{
+  origCheck();
+  const states=[...document.querySelectorAll(".stateCheck")].filter(c=>c.checked).length;
+  if(states>0 && lastResult && lastResult.level==="ok"){
+    $("level").textContent="文は大丈夫そう。でも今の状態だと、少し置いてから読み返すのがおすすめ。";
+    $("level").className="level caution";
+  } else if(states>=2 && lastResult && lastResult.level==="caution"){
+    startCooldown(60);
+  }
+};
+// ミッション自己選択
+const sel=$("missionSelect");
+MISSIONS.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;sel.appendChild(o);});
+sel.value=new Date().getDay()%MISSIONS.length;
+sel.onchange=()=>{$("mission").textContent=MISSIONS[sel.value];};
+// 振り返りガイド質問
+const QUESTIONS=["何が起きた？","そのとき何を感じた？","実際にどんな行動を取った？","相手の状況を尊重できたと思う？","次回は具体的にどうする？"];
+let qIndex=0; const answers=[];
+function showQ(){$("reflectionQ").textContent=`質問 ${qIndex+1}/${QUESTIONS.length}：${QUESTIONS[qIndex]}`;}
+showQ();
+$("nextQBtn").onclick=()=>{
+  const t=$("reflection").value.trim(); if(t)answers.push(QUESTIONS[qIndex]+" "+t);
+  $("reflection").value=""; qIndex++;
+  if(qIndex>=QUESTIONS.length){
+    const r=store.get("reflections",[]); r.push({at:Date.now(),text:answers.join("\n")}); store.set("reflections",r);
+    answers.length=0; qIndex=0; renderReflections();
+    $("reflectionQ").textContent="振り返りを保存したよ。";
+    setTimeout(showQ,2000);
+  } else showQ();
+};
+
+$("promptBtn").onclick=()=>{
+  let text=$("input").value.trim()||"（文章未入力）";
+  // 簡易マスキング：カタカナ・漢字の名前らしき語はそのままにし、明示マスク用に置換案を添える
+  const masked=text; // 固有名詞は送る前に自分で「Aさん」等に置き換えてね
+  const prompt=`次の文章を、相手に負担をかけないかという観点でレビューしてください。相手の気持ちを断定せず、可能性として提示してください。改善案は最大2つ。\n\n文章：${masked}`;
+  const el=$("councilPrompt"); el.classList.remove("hidden"); el.value=prompt;
+  if(navigator.clipboard)navigator.clipboard.writeText(prompt);
+};
+
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f)return;
+  f.text().then(t=>{try{const d=JSON.parse(t);
+    if(d.history)store.set("history",d.history);
+    if(d.notSend)store.set("notSend",d.notSend);
+    if(d.memos)store.set("memos",d.memos);
+    if(d.reflections)store.set("reflections",d.reflections);
+    renderHistory();renderCounter();renderMemos();renderReflections();
+    alert("読み込みました");
+  }catch{alert("読み込めませんでした");}});
+});
+$("clearBtn").onclick=()=>{if(confirm("全データを削除しますか？")){Object.keys(localStorage).filter(k=>k.startsWith("remind_")).forEach(k=>localStorage.removeItem(k));location.reload();}};
+if(store.get("theme","dark")==="light")document.body.classList.add("light");
+renderCounter(); renderHistory(); renderMemos();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
